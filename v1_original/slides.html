@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diffusion Model：從 DDPM 到 Stable Diffusion</title>
+<style>
+:root{--navy:#2B5283;--navy2:#1f3d63;--orange:#E8892B;--bg:#fff;--soft:#EAF0F8;--ink:#1e2a3a;--mut:#6b7a90;--line:#d5deea;--ok:#2e8b57;--bad:#c0392b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1722;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;background:var(--bg);transform-origin:center center;overflow:hidden}
+.topbar{position:absolute;left:0;right:0;top:0;height:30px;background:var(--navy);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;letter-spacing:.5px}
+.botbar{position:absolute;left:0;right:0;bottom:0;height:34px;background:var(--navy);color:#fff;font-size:13px;display:flex;align-items:center;padding:0 22px;gap:18px}
+.botbar .sp{flex:1}
+.botbar button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:4px;padding:4px 10px;font-size:12px;cursor:pointer}
+.botbar button:hover{background:rgba(255,255,255,.3)}
+.slide{position:absolute;left:0;top:30px;right:0;bottom:34px;padding:22px 40px 8px;display:none;zoom:1.15}
+svg{max-width:100%;height:auto}
+#arch{width:640px}
+.slide.active{display:block}
+h1{font-size:44px;color:var(--navy);margin:0}
+h2{font-size:32px;color:var(--navy);margin:0 0 6px;padding-bottom:8px;border-bottom:1.5px solid var(--line)}
+h3{font-size:19px;color:var(--navy);margin:0 0 6px}
+p,li{font-size:18px;line-height:1.55}
+ul{margin:6px 0;padding-left:0;list-style:none}
+ul li{padding-left:22px;position:relative;margin:5px 0}
+ul li:before{content:"▶";color:var(--navy);font-size:12px;position:absolute;left:0;top:4px}
+.mut{color:var(--mut)}
+.card{background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding:14px 18px}
+.card.w{background:#fff}
+.row{display:flex;gap:22px}
+.col{flex:1}
+.tag{display:inline-block;background:var(--orange);color:#fff;border-radius:10px;font-size:12px;padding:1px 9px;margin-left:8px;vertical-align:middle}
+.btn{background:var(--navy);color:#fff;border:0;border-radius:6px;padding:7px 14px;font-size:15px;cursor:pointer}
+.btn.o{background:var(--orange)}
+.btn:hover{filter:brightness(1.1)}
+.note{font-size:13px;color:var(--mut)}
+.src{position:absolute;left:48px;bottom:6px;font-size:12px;color:var(--mut)}
+.num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:14px}
+.quiz{background:#fff;border:1.5px solid var(--navy);border-radius:12px;padding:12px 16px}
+.quiz .q{font-size:17px;font-weight:700;color:var(--navy);margin-bottom:6px}
+.quiz .opt{display:block;width:100%;text-align:left;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;margin:5px 0;font-size:15px;cursor:pointer;font-family:inherit}
+.quiz .opt:hover{border-color:var(--navy)}
+.quiz .opt.ok{background:#e3f4ea;border-color:var(--ok)}
+.quiz .opt.no{background:#fbe6e3;border-color:var(--bad)}
+.quiz .fb{font-size:14px;margin-top:6px;display:none}
+.pt{display:block;width:100%;text-align:left;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.5;cursor:pointer;font-family:inherit;color:var(--ink)}
+.pt:hover,.pt.on{border-color:var(--orange);background:#fde9d3}
+.ft{width:100%;border-collapse:collapse;font-size:15px}
+.ft th{background:var(--navy);color:#fff;padding:6px 8px;text-align:left;font-weight:600}
+.ft td{padding:7px 8px;border-bottom:1px solid var(--line)}
+.ft tr.sel td{background:#fde9d3;font-weight:700}
+.srcpanel{position:absolute;right:16px;bottom:44px;width:520px;max-height:420px;overflow:auto;background:#fff;border:2px solid var(--navy);border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.5;box-shadow:0 8px 30px rgba(0,0,0,.25);display:none;z-index:20}
+.srcpanel b{color:var(--navy)}
+.bar{height:34px;border-radius:6px;color:#fff;display:flex;align-items:center;padding-left:10px;font-size:15px;white-space:nowrap;transition:width .45s}
+.bar.d{background:var(--navy)}.bar.g{background:var(--orange)}
+.tab{background:var(--soft);border:1.5px solid var(--line);border-radius:18px;padding:5px 14px;font-size:14px;cursor:pointer;margin-right:6px;font-family:inherit}
+.tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+svg text{font-family:inherit}
+.blk{cursor:pointer}
+.blk rect{fill:var(--soft);stroke:var(--navy);stroke-width:2;transition:.15s}
+.blk:hover rect,.blk.sel rect{fill:#fde9d3;stroke:var(--orange);stroke-width:3}
+.blk text{font-size:15px;fill:var(--navy);font-weight:700;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage">
+ <div class="topbar" id="topbar"></div>
+ <div id="slides">
+<!-- 1 -->
+<section class="slide" data-nofit="1" data-sec="Introduction" data-wiki="index.md" data-src="">
+  <div style="text-align:center;margin-top:130px">
+    <h1>Diffusion Model</h1>
+    <div style="width:620px;height:2px;background:var(--navy);margin:14px auto 0"></div>
+    <p style="font-size:26px;color:var(--navy);margin:16px 0 0">從 DDPM 到 Stable Diffusion 的原理</p>
+    <p style="margin-top:46px;font-size:22px">Hao-Cheng Wang</p>
+    <p class="mut" style="font-size:16px;margin-top:6px">2026.11.30</p>
+  </div>
+</section>
+<!-- 2 -->
+<section class="slide" data-sec="Introduction" data-wiki="index.md" data-src="">
+  <h2>Agenda</h2>
+  <div style="margin-top:26px;font-size:22px;line-height:2.1">
+    <div><span class="num">1</span><b>為什麼需要它？</b> 舊方法的痛點</div>
+    <div><span class="num">2</span><b>核心想法</b> 加噪、去噪、預測噪聲（可動手玩）</div>
+    <div><span class="num">3</span><b>架構</b> 潛在空間、U-Net、噪聲排程、文字條件</div>
+    <div><span class="num">4</span><b>效能與限制</b> 跟 GAN 比到底如何</div>
+  </div>
+</section>
+<!-- 3 -->
+<section class="slide" data-sec="1 Motivation" data-wiki="motivation.md、background/gan-vae.md" data-src="S2 S8 S9">
+  <h2>研究動機：舊方法的痛點</h2>
+  <div class="row" style="margin-top:14px">
+    <div class="col card">
+      <h3>GAN：好但難訓練</h3>
+      <ul><li>常見問題：不收斂、梯度消失、<b>mode collapse</b></li>
+      <li>mode collapse＝不同輸入卻產出相似結果，缺乏多樣性</li></ul>
+      <h3 style="margin-top:12px">VAE：穩但偏模糊</h3>
+      <ul><li>樣本常被描述為較模糊 <span class="note">（來源為摘錄，措辭保守）</span></li></ul>
+    </div>
+    <div class="col card">
+      <h3>擴散模型：另一條路，但很貴</h3>
+      <ul><li>直接在像素空間運算，訓練與推論都昂貴</li>
+      <li>最強的像素空間擴散模型：約 <b>150–1000 個 V100 天</b></li>
+      <li>推論要連續跑很多次網路</li></ul>
+    </div>
+  </div>
+  <svg viewBox="0 0 1100 120" style="margin-top:14px;width:100%">
+    <defs><marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2B5283"/></marker></defs>
+    <rect x="10" y="30" width="250" height="56" rx="14" fill="#fff" stroke="#6b7a90" stroke-width="2"/><text x="135" y="64" text-anchor="middle" font-size="18" fill="#6b7a90">像素空間擴散（貴）</text>
+    <line x1="260" y1="58" x2="440" y2="58" stroke="#2B5283" stroke-width="2.5" marker-end="url(#ar)"/>
+    <text x="350" y="46" text-anchor="middle" font-size="14" fill="#2B5283">先用自編碼器壓縮</text>
+    <rect x="450" y="30" width="270" height="56" rx="14" fill="#2B5283"/><text x="585" y="64" text-anchor="middle" font-size="18" fill="#fff" font-weight="700">潛在空間擴散（LDM）</text>
+    <line x1="720" y1="58" x2="880" y2="58" stroke="#2B5283" stroke-width="2.5" marker-end="url(#ar)"/>
+    <text x="800" y="46" text-anchor="middle" font-size="14" fill="#2B5283">加 cross-attention</text>
+    <rect x="890" y="30" width="200" height="56" rx="14" fill="#EAF0F8" stroke="#2B5283" stroke-width="2"/><text x="990" y="64" text-anchor="middle" font-size="18" fill="#2B5283">能用文字控制</text>
+  </svg>
+</section>
+<!-- 4 -->
+<section class="slide" data-sec="1 Background" data-wiki="background/generative-models.md、background/gan-vae.md" data-src="S3 S4 S5 S7">
+  <h2>先備知識：三條生成路線</h2>
+  <p>生成模型的目標：學會資料的分布，產生「像訓練資料」的新樣本。</p>
+  <div class="row" style="margin-top:14px">
+    <div class="col card"><h3>GAN（2014）</h3><p>生成器 vs 判別器，<b>互相對抗</b>。生成器要騙過判別器。</p><p class="mut">比喻：畫家 vs 鑑定師</p></div>
+    <div class="col card"><h3>VAE（2013）</h3><p>把資料編碼成<b>潛在變數</b>再解碼，以變分方法訓練。</p><p class="mut">比喻：壓縮再還原</p></div>
+    <div class="col card" style="border-color:var(--orange)"><h3>擴散模型</h3><p>從雜訊出發，<b>多步去噪</b>得到樣本。覆蓋度好，且約 25 次前向可匹配 BigGAN-deep。</p><p class="mut">比喻：把髒畫一點點擦乾淨</p></div>
+  </div>
+  <p class="note" style="margin-top:14px">注意：「擴散模型比 GAN 好」並非處處成立，第 11 頁會看到反例。</p>
+</section>
+<!-- 5 -->
+<section class="slide" data-sec="2 Core Idea" data-wiki="concepts/forward-process.md、concepts/reverse-process.md" data-src="S1 S7">
+  <h2>核心想法：加噪與去噪 <span class="tag">互動</span></h2>
+  <div class="row" style="margin-top:10px">
+    <div style="width:310px">
+      <canvas id="nz" width="96" height="96" style="width:300px;height:300px;border:2px solid var(--navy);border-radius:8px;image-rendering:pixelated"></canvas>
+      <div class="note">玩具圖案（示意）。雜訊混合公式為真實的 DDPM 前向公式。</div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <div style="font-size:17px">步驟 <b>t = <span id="tv">0</span></b> / 1000　　ᾱ<sub>t</sub> = <b id="av">1.0000</b></div>
+        <input id="ts" type="range" min="0" max="1000" value="0" style="width:100%;margin:10px 0">
+        <button class="btn" id="bn">▶ 自動加噪</button>
+        <button class="btn o" id="bd">◀ 倒放去噪（示意）</button>
+        <div class="note" style="margin-top:8px">x<sub>t</sub> = √ᾱ<sub>t</sub>·x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)·ε　（β 由 10⁻⁴ 線性增到 0.02，T = 1000）</div>
+      </div>
+      <ul style="margin-top:12px">
+        <li><b>前向</b>：固定的數學操作，不需訓練；任何 t 都能由原圖直接算出。</li>
+        <li><b>反向</b>：神經網路每次撤銷一小步，從純雜訊還原成圖。</li>
+        <li class="note" style="font-size:14px;margin-top:6px">⚠ 這裡的「倒放」只是把同一組雜訊減回去；真正的模型不知道 ε，必須自己<b>預測</b>——這就是下一頁。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<!-- 6 -->
+<section class="slide" data-sec="2 Core Idea" data-wiki="concepts/training-objective.md" data-src="S1 S7">
+  <h2>訓練目標：預測噪聲</h2>
+  <div class="row" style="margin-top:12px">
+    <div class="col">
+      <div class="card"><h3>訓練三步驟</h3>
+      <ul><li>抽一張原圖 x₀，隨機選步驟 t</li><li>加噪得到 x<sub>t</sub>（已知加了哪個 ε）</li><li>讓網路 ε<sub>θ</sub> 看 (x<sub>t</sub>, t)，<b>猜出 ε</b></li></ul></div>
+      <div class="card w" style="margin-top:12px;text-align:center;font-size:19px">L = E [ ‖ ε − ε<sub>θ</sub>( √ᾱ<sub>t</sub> x₀ + √(1−ᾱ<sub>t</sub>) ε , t ) ‖² ]</div>
+      <p class="note">即「真實噪聲與預測噪聲的均方差」。比喻：老師塗髒字帖，學生要指出「塗了什麼」。</p>
+    </div>
+    <div class="col card w" style="align-self:flex-start"><h3>一次訓練長這樣</h3>
+      <svg viewBox="0 0 460 380" style="width:100%;max-height:300px"><defs><marker id="a6" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2B5283"/></marker></defs>
+      <g fill="#EAF0F8" stroke="#2B5283" stroke-width="2"><rect x="20" y="10" width="140" height="44" rx="10"/><rect x="280" y="10" width="140" height="44" rx="10" fill="#fde9d3" stroke="#E8892B"/><rect x="120" y="95" width="200" height="44" rx="10"/><rect x="120" y="180" width="200" height="44" rx="10"/><rect x="120" y="265" width="200" height="40" rx="10"/><rect x="100" y="335" width="240" height="40" rx="10" fill="#2B5283"/></g>
+      <g font-size="15" text-anchor="middle" fill="#2B5283" font-weight="700"><text x="90" y="38">原圖 x₀</text><text x="350" y="38" fill="#c26a14">噪聲 ε</text><text x="220" y="123">加噪得 x_t（隨機選 t）</text><text x="220" y="208">網路 ε_θ(x_t, t)</text><text x="220" y="290">預測噪聲 ε̂</text><text x="220" y="360" fill="#fff">損失 ‖ε − ε̂‖²</text></g>
+      <g stroke="#2B5283" stroke-width="2.2" fill="none" marker-end="url(#a6)"><path d="M90 54 V75 H170 V95"/><path d="M350 54 V75 H270 V95"/><path d="M220 139 V180"/><path d="M220 224 V265"/><path d="M220 305 V335"/><path d="M420 32 H448 V355 H340" stroke="#E8892B"/></g>
+      <text x="236" y="167" font-size="12" fill="#6b7a90">x_t 與 t 輸入網路</text><text x="388" y="200" font-size="12" fill="#c26a14">真實 ε</text></svg>
+      <p class="note">示意流程：目標是讓 ε̂ 越接近真實 ε 越好。</p></div>
+  </div>
+</section>
+<!-- 7 -->
+<section class="slide" data-sec="3 Architecture" data-wiki="architecture/overview.md" data-src="S1 S2">
+  <h2>架構總覽（簡化示意圖） <span class="tag">點方塊</span></h2>
+  <div class="row" style="margin-top:6px">
+    <svg id="arch" viewBox="0 0 780 400">
+      <defs><marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2B5283"/></marker></defs>
+      <g stroke="#2B5283" stroke-width="2.2" fill="none" marker-end="url(#a2)">
+        <line x1="108" y1="95" x2="140" y2="95"/><line x1="230" y1="95" x2="262" y2="95"/><line x1="352" y1="95" x2="384" y2="95"/>
+        <line x1="474" y1="95" x2="506" y2="95"/><line x1="596" y1="95" x2="628" y2="95"/>
+        <line x1="108" y1="305" x2="140" y2="305"/><path d="M230 305 L429 305 L429 138"/>
+        <line x1="307" y1="200" x2="307" y2="128" stroke="#E8892B"/>
+      </g>
+            <g class="blk" data-id="img"><rect x="20" y="65" width="88" height="60" rx="12"/><text x="64" y="100" text-anchor="middle">像素圖</text></g>
+      <g class="blk" data-id="enc"><rect x="140" y="65" width="90" height="60" rx="12"/><text x="185" y="100" text-anchor="middle">編碼器 E</text></g>
+      <g class="blk" data-id="noise"><rect x="262" y="65" width="90" height="60" rx="12"/><text x="307" y="92" text-anchor="middle">加噪</text><text x="307" y="112" text-anchor="middle" style="font-size:12px">z → z_t</text></g>
+      <g class="blk" data-id="unet"><rect x="384" y="55" width="90" height="80" rx="12"/><text x="429" y="92" text-anchor="middle">U-Net</text><text x="429" y="112" text-anchor="middle" style="font-size:12px">ε_θ(z_t,t)</text></g>
+      <g class="blk" data-id="dec"><rect x="506" y="65" width="90" height="60" rx="12"/><text x="551" y="100" text-anchor="middle">解碼器 D</text></g>
+      <g class="blk" data-id="out"><rect x="628" y="65" width="88" height="60" rx="12"/><text x="672" y="100" text-anchor="middle">生成圖</text></g>
+      <g class="blk" data-id="sched"><rect x="262" y="200" width="90" height="60" rx="12"/><text x="307" y="226" text-anchor="middle">噪聲排程</text><text x="307" y="246" text-anchor="middle" style="font-size:12px">β, T</text></g>
+      <g class="blk" data-id="txt"><rect x="20" y="275" width="88" height="60" rx="12"/><text x="64" y="310" text-anchor="middle">提示詞 y</text></g>
+      <g class="blk" data-id="tau"><rect x="140" y="275" width="90" height="60" rx="12"/><text x="185" y="310" text-anchor="middle">編碼器 τ_θ</text></g>
+      <text x="300" y="296" font-size="13" fill="#2B5283">cross-attention</text>
+      <text x="436" y="215" font-size="13" fill="#2B5283">注入條件</text>
+      <text x="20" y="385" font-size="12" fill="#6b7a90">生成時從純雜訊 z_T 出發，反覆去噪後交給解碼器。此為教學用簡化圖，非論文原圖。</text>
+    </svg>
+    <div class="card" id="archp" style="flex:1;min-height:330px"><h3>點選左邊的方塊</h3><p class="mut">每個元件會顯示它做什麼與來源。</p></div>
+  </div>
+</section>
+<!-- 8 -->
+<section class="slide" data-sec="3 Architecture" data-wiki="architecture/vae-latent.md" data-src="S2 S5">
+  <h2>元件①：自編碼器與潛在空間 <span class="tag">互動</span></h2>
+  <div class="row" style="margin-top:8px">
+    <div class="col">
+      <div class="card">
+        <div style="font-size:17px">壓縮倍率 <b>f</b>（以 512×512 圖為<b>範例</b>）：</div>
+        <div id="fbtns" style="margin:8px 0"></div>
+        <div style="display:flex;align-items:center;gap:20px">
+          <svg width="150" height="150" viewBox="0 0 150 150"><rect x="1" y="1" width="148" height="148" fill="#EAF0F8" stroke="#6b7a90"/><text x="75" y="80" text-anchor="middle" font-size="14" fill="#6b7a90">512×512</text></svg>
+          <svg width="40" height="20"><path d="M2 10 H32" stroke="#2B5283" stroke-width="2.5"/><path d="M26 4 L36 10 L26 16 z" fill="#2B5283"/></svg>
+          <svg width="150" height="150" viewBox="0 0 150 150"><rect id="lat" x="1" y="1" width="148" height="148" fill="#2B5283" opacity=".85"/><text id="lt" x="75" y="145" text-anchor="middle" font-size="12" fill="#fff"></text></svg>
+        </div>
+        <div id="fi" style="margin-top:8px;font-size:16px"></div>
+      </div>
+      <ul style="margin-top:8px"><li>論文測試 f ∈ {1,2,4,8,16,32}</li><li>結論：<b>LDM-4、LDM-8</b> 提供最佳條件</li><li>代價：重建能力可能成為精細任務的瓶頸</li></ul>
+    </div>
+    <div class="col card w" style="align-self:flex-start"><h3>壓縮倍率對照表</h3><table class="ft" id="ftab"></table><p class="note">潛在邊長以 512×512 為範例計算；右欄為論文 S2 的觀察。</p></div>
+  </div>
+</section>
+<!-- 9 -->
+<section class="slide" data-sec="3 Architecture" data-wiki="architecture/unet.md、architecture/noise-scheduler.md" data-src="S1 S2 S3">
+  <h2>元件②：U-Net 與噪聲排程 <span class="tag">步數滑桿（示意）</span></h2>
+  <div class="row" style="margin-top:6px">
+    <div class="col">
+      <h3>U-Net：反覆去噪的核心</h3>
+      <svg viewBox="0 0 400 190" width="400" height="190">
+        <g fill="#EAF0F8" stroke="#2B5283" stroke-width="2">
+          <rect x="10" y="20" width="50" height="34" rx="6"/><rect x="70" y="60" width="50" height="34" rx="6"/><rect x="130" y="100" width="50" height="34" rx="6"/>
+          <rect x="190" y="130" width="40" height="34" rx="6" fill="#fde9d3"/>
+          <rect x="240" y="100" width="50" height="34" rx="6"/><rect x="300" y="60" width="50" height="34" rx="6"/><rect x="360" y="20" width="34" height="34" rx="6"/>
+        </g>
+        <text x="200" y="182" text-anchor="middle" font-size="12" fill="#6b7a90">縮小看整體 → 放大補細節（示意圖）；t 以位置編碼加入</text>
+      </svg>
+      <ul><li>DDPM：U-Net 骨幹＋group norm；16×16 解析度使用自注意力</li><li>LDM：主要由 2D 卷積構成，作用在潛在表示上</li></ul>
+    </div>
+    <div class="col">
+      <h3>噪聲排程與取樣步數</h3>
+      <div class="card">
+        <div>取樣步數：<b id="stv">1000</b></div>
+        <input id="sts" type="range" min="0" max="5" value="0" style="width:100%">
+        <div style="font-size:15px;margin-top:6px">網路需評估次數：<b id="sev">1000</b>（約為 DDPM 完整 T 的 <b id="spc">100%</b>）</div>
+        <div style="height:16px;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px"><div id="sbar" style="height:100%;background:var(--navy);border-radius:8px;width:100%;transition:width .3s"></div></div>
+        <div class="note" style="margin-top:6px">示意：評估次數與步數成正比；畫質隨步數的變化<b>不在此呈現</b>。</div>
+      </div>
+      <ul><li>DDPM：β 由 10⁻⁴ 線性增至 0.02，T = 1000</li><li>作者指出較短擴散可能加速取樣，但該論文未探索</li><li>S3：約 25 次前向即可匹配 BigGAN-deep</li></ul>
+    </div>
+  </div>
+</section>
+<!-- 10 -->
+<section class="slide" data-sec="3 Architecture" data-wiki="architecture/text-conditioning.md" data-src="S2 S6">
+  <h2>元件③：文字如何控制畫面 <span class="tag">示意互動</span></h2>
+  <div class="row" style="margin-top:8px">
+    <div class="col">
+      <div class="card">
+        <div style="font-size:16px;margin-bottom:6px">點一個詞，看它大致影響哪個區域（<b>示意，非真實 attention</b>）：</div>
+        <div id="toks" style="margin-bottom:10px"></div>
+        <div id="grid" style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:400px"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card w">
+        <h3>Cross-attention</h3>
+        <div style="font-size:19px;text-align:center;margin:8px 0">softmax( Q Kᵀ / √d ) · V</div>
+        <ul><li><b>Q</b>：來自 U-Net 的特徵</li><li><b>K、V</b>：來自文字編碼器 τ<sub>θ</sub>(y)</li><li>τ<sub>θ</sub> 與 U-Net <b>聯合優化</b></li></ul>
+      </div>
+      <p class="note" style="margin-top:10px">CLIP（4 億組圖文配對）是圖文對齊的代表方法，可用自然語言應用到新任務。本簡報不斷言 Stable Diffusion 一定使用 CLIP。</p>
+    </div>
+  </div>
+</section>
+<!-- 11 -->
+<section class="slide" data-sec="4 Results" data-wiki="results.md" data-src="S1 S2 S3">
+  <h2>效能比較（FID，越低越好） <span class="tag">切換資料集</span></h2>
+  <div style="margin:6px 0" id="tabs"></div>
+  <div class="row">
+    <div class="col" style="flex:1.5"><div id="bars"></div><div class="note" id="bnote" style="margin-top:6px"></div></div>
+    <div class="col card w" style="align-self:flex-start"><h3>三個讀圖重點（點一下切換）</h3><button class="pt" data-k="cifar">CIFAR-10：DDPM 3.17 與 StyleGAN2+ADA 3.26 非常接近</button><button class="pt" data-k="imagenet">ImageNet：LDM-4-G 3.60 優於 ADM-G 4.59，參數量也較少（400M vs 608M）</button><button class="pt" data-k="ffhq">FFHQ：StyleGAN 4.16 勝過 LDM-4 4.98，擴散模型並非全面勝出</button></div>
+  </div>
+  <p class="note">只在同一篇論文內比較；不同論文的評測設定不同，不能跨資料集混比。■ 擴散模型　■ GAN</p>
+</section>
+<!-- 12 -->
+<section class="slide" data-sec="4 Conclusion" data-wiki="limitations.md、conclusion.md" data-src="S2 S7">
+  <h2>限制與結論</h2>
+  <div class="row" style="margin-top:8px">
+    <div class="col card"><h3>限制</h3><ul><li>取樣需大量連續步驟（數百至上千）</li><li>LDM 取樣仍<b>慢於 GAN</b></li><li>自編碼器重建能力可能成為精細任務瓶頸</li></ul></div>
+    <div class="col card" style="border-color:var(--orange)"><h3>重點回顧</h3><ul><li><b>加噪</b>固定、<b>去噪</b>靠網路學</li><li>訓練目標：<b>預測噪聲 ε</b></li><li><b>潛在空間</b>省資源</li><li><b>cross-attention</b> 讓文字引導生成</li></ul></div>
+  </div>
+</section>
+<!-- 13 -->
+<section class="slide" data-nofit="1" data-sec="4 Conclusion" data-wiki="index.md" data-src="">
+  <div style="text-align:center;margin-top:210px">
+    <h1>Thank you</h1>
+    <div style="width:620px;height:2px;background:var(--navy);margin:14px auto 0"></div>
+    <p style="font-size:24px;color:var(--navy);margin:16px 0 0">Questions and discussion</p>
+  </div>
+</section>
+ </div>
+ <div class="srcpanel" id="srcp"></div>
+ <div class="botbar"><span>Hao-Cheng Wang</span><span class="sp"></span><span id="wk" style="font-size:13px"></span><span class="sp"></span><button id="sb">來源</button><button id="pv">◀</button><button id="nx">▶</button><span id="pg">1 / 13</span></div>
+</div>
+<script>
+const SRC={S1:["Ho, Jain, Abbeel. Denoising Diffusion Probabilistic Models (DDPM), 2020","https://arxiv.org/abs/2006.11239"],
+S2:["Rombach et al. High-Resolution Image Synthesis with Latent Diffusion Models, CVPR 2022","https://arxiv.org/abs/2112.10752"],
+S3:["Dhariwal, Nichol. Diffusion Models Beat GANs on Image Synthesis, 2021","https://arxiv.org/abs/2105.05233"],
+S4:["Goodfellow et al. Generative Adversarial Networks, 2014","https://arxiv.org/abs/1406.2661"],
+S5:["Kingma, Welling. Auto-Encoding Variational Bayes, 2013","https://arxiv.org/abs/1312.6114"],
+S6:["Radford et al. Learning Transferable Visual Models From Natural Language Supervision (CLIP), 2021","https://arxiv.org/abs/2103.00020"],
+S7:["Lilian Weng. What are Diffusion Models?, 2021（部落格）","https://lilianweng.github.io/posts/2021-07-11-diffusion-models/"],
+S8:["Wiatrak et al. Stabilizing Generative Adversarial Networks: A Survey, 2019","https://arxiv.org/abs/1910.00927"],
+S9:["GANs Survey: Challenges, Solutions, and Future Directions","https://arxiv.org/abs/2005.00065"]};
+const slides=[...document.querySelectorAll('.slide')];let cur=0;
+const $=id=>document.getElementById(id);
+function show(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach((s,k)=>s.classList.toggle('active',k===cur));
+ const s=slides[cur];$('topbar').textContent=s.dataset.sec;$('pg').textContent=(cur+1)+' / '+slides.length;
+ $('wk').textContent='Diffusion Model：從 DDPM 到 Stable Diffusion';
+ $('srcp').style.display='none';location.hash=cur+1;fitSlide(s);}
+function fitSlide(s){if(s.dataset.nofit)return;
+ const fbs=[...s.querySelectorAll('.fb')];fbs.forEach(f=>{f._d=f.style.display;f._h=f.innerHTML;f.style.display='block';if(!f.innerHTML)f.innerHTML='x<br>x<br>x'});
+ let z=1.4;for(;z>1.0;z=Math.round((z-0.05)*100)/100){s.style.zoom=z;const r=s.getBoundingClientRect();let ok=true;
+  s.querySelectorAll('*').forEach(e=>{const b=e.getBoundingClientRect();if(b.width&&(b.bottom>r.bottom-24||b.right>r.right+1))ok=false});if(ok)break}
+ s.style.zoom=z;
+ const body=[...s.children].filter(c=>c.tagName!=='H2');body.forEach(c=>{c.style.position='relative';c.style.top='0px'});
+ const r2=s.getBoundingClientRect();let mb=0;s.querySelectorAll('*').forEach(e=>{const b=e.getBoundingClientRect();if(b.width&&b.height)mb=Math.max(mb,b.bottom)});
+ const left=Math.max(0,r2.bottom-24-mb),shift=Math.min(left*0.45,80)/z;body.forEach(c=>c.style.top=shift+'px');
+ fbs.forEach(f=>{f.style.display=f._d||'';f.innerHTML=f._h});}
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/720);$('stage').style.transform='translate(-50%,-50%) scale('+k+')';}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+ if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(cur+1)}
+ else if(['ArrowLeft','PageUp'].includes(e.key)){show(cur-1)}
+ else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);});
+$('nx').onclick=()=>show(cur+1);$('pv').onclick=()=>show(cur-1);
+$('sb').onclick=()=>{const p=$('srcp');const s=slides[cur];
+ if(p.style.display==='block'){p.style.display='none';return}
+ const ids=(s.dataset.src||'').split(' ').filter(Boolean);
+ p.innerHTML='<b>來源</b>'+(ids.length?ids.map(i=>'<div style="margin-top:6px">['+i+'] <a href="'+SRC[i][1]+'" target="_blank" rel="noopener" style="color:var(--navy)">'+SRC[i][0]+'</a></div>').join(''):'<div style="margin-top:6px">（本頁無外部來源）</div>');p.style.display='block'};
+
+// ---------- 5: noise slider (real DDPM forward formula, toy image) ----------
+const T=1000,abar=new Float64Array(T+1);abar[0]=1;{let a=1;for(let i=1;i<=T;i++){const b=1e-4+(0.02-1e-4)*(i-1)/(T-1);a*=1-b;abar[i]=a}}
+const N=96,cv=$('nz'),cx=cv.getContext('2d');
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(42);const eps=new Float32Array(N*N*3);for(let i=0;i<eps.length;i++){const u=R()||1e-9,v=R();eps[i]=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+const x0=new Float32Array(N*N*3);
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){let r=.35+.4*y/N,g=.55+.2*x/N,b=.85-.3*y/N;
+ const dx=x-34,dy=y-40;if(dx*dx+dy*dy<18*18){r=.95;g=.3;b=.25}
+ if(x>52&&x<86&&y>50&&y<84&&(y-50)>=Math.abs(x-69)*0.9){r=.97;g=.8;b=.2}
+ const k=(y*N+x)*3;x0[k]=r*2-1;x0[k+1]=g*2-1;x0[k+2]=b*2-1}
+const img=cx.createImageData(N,N);
+function draw(t){const a=abar[t],sa=Math.sqrt(a),sb=Math.sqrt(1-a);
+ for(let i=0;i<N*N;i++){for(let c=0;c<3;c++){const v=sa*x0[i*3+c]+sb*eps[i*3+c];img.data[i*4+c]=Math.max(0,Math.min(255,(v+1)/2*255))}img.data[i*4+3]=255}
+ cx.putImageData(img,0,0);$('tv').textContent=t;$('av').textContent=a.toFixed(4);$('ts').value=t}
+$('ts').oninput=e=>draw(+e.target.value);
+let anim=null;function run(dir){clearInterval(anim);let t=+$('ts').value;anim=setInterval(()=>{t+=dir*10;if(t>=1000||t<=0){t=Math.max(0,Math.min(1000,t));clearInterval(anim)}draw(t)},25)}
+$('bn').onclick=()=>run(1);$('bd').onclick=()=>run(-1);draw(0);
+
+// ---------- 7: clickable architecture ----------
+const ARCH={img:['像素圖','原始圖片（例如 512×512×3）。','architecture/overview.md','S2'],
+enc:['編碼器 E（自編碼器的一半）','把圖片壓成較小的潛在表示 z，降低後續擴散的運算量。','architecture/vae-latent.md','S2 S5'],
+noise:['前向加噪','在潛在空間對 z 加噪得到 z_t；固定的數學操作，不需訓練。','concepts/forward-process.md','S1 S7'],
+unet:['U-Net  ε_θ(z_t, t)','去噪核心：輸入雜訊潛在表示與時間步 t，輸出預測的噪聲；經 cross-attention 接收文字條件。','architecture/unet.md','S1 S2'],
+dec:['解碼器 D','把去噪後的潛在表示還原成像素圖。重建能力可能成為精細任務的瓶頸。','architecture/vae-latent.md','S2'],
+out:['生成圖','由純雜訊 z_T 反覆去噪、再解碼得到的新圖片。','architecture/overview.md','S2'],
+sched:['噪聲排程','決定每步加多少噪聲。DDPM：β 由 10⁻⁴ 線性增至 0.02，T=1000。','architecture/noise-scheduler.md','S1'],
+txt:['提示詞 y','使用者輸入的條件，例如文字描述。','architecture/text-conditioning.md','S2'],
+tau:['條件編碼器 τ_θ','把提示詞轉成向量序列；文字時為 Transformer，與 U-Net 聯合優化。','architecture/text-conditioning.md','S2']};
+document.querySelectorAll('#arch .blk').forEach(g=>g.onclick=()=>{document.querySelectorAll('#arch .blk').forEach(x=>x.classList.remove('sel'));g.classList.add('sel');
+ const d=ARCH[g.dataset.id];$('archp').innerHTML='<h3>'+d[0]+'</h3><p>'+d[1]+'</p><p class="note">來源：'+d[3]+'</p>'});
+
+// ---------- 8: f selector ----------
+const FS=[1,2,4,8,16,32];
+const FN={1:'訓練慢',2:'訓練慢',4:'論文：最佳條件之一',8:'論文：最佳條件之一',16:'論文：與 4、8 同屬良好平衡範圍',32:'保真度停滯'};
+$('fbtns').innerHTML=FS.map(f=>'<button class="tab" data-f="'+f+'">f = '+f+'</button>').join('');
+function setF(f){document.querySelectorAll('#ftab tr[data-f]').forEach(r=>r.classList.toggle('sel',+r.dataset.f===f));document.querySelectorAll('#fbtns .tab').forEach(b=>b.classList.toggle('on',+b.dataset.f===f));
+ const n=512/f,side=Math.max(4,148/f**0.5*1.0);const sz=Math.max(6,148*(n/512));
+ const r=$('lat');r.setAttribute('width',sz);r.setAttribute('height',sz);r.setAttribute('x',75-sz/2);r.setAttribute('y',75-sz/2);
+ $('lt').textContent='';
+ $('fi').innerHTML='潛在表示邊長 = 512 / '+f+' = <b>'+n+'</b>；像素數約縮小 <b>'+(f*f)+'×</b><br><span class="note">'+FN[f]+'（來源 S2；512 僅為範例尺寸）</span>'}
+$('ftab').innerHTML='<tr><th>f</th><th>潛在邊長</th><th>像素數縮小</th><th>論文觀察</th></tr>'+FS.map(f=>'<tr data-f="'+f+'"><td>'+f+'</td><td>'+(512/f)+'</td><td>'+(f*f)+'×</td><td>'+FN[f]+'</td></tr>').join('');
+document.querySelectorAll('#fbtns .tab').forEach(b=>b.onclick=()=>setF(+b.dataset.f));setF(4);
+
+// ---------- 9: steps slider ----------
+const ST=[1000,500,250,100,50,25];
+$('sts').oninput=e=>{const s=ST[+e.target.value];$('stv').textContent=s;$('sev').textContent=s;$('spc').textContent=Math.round(s/10)+'%';$('sbar').style.width=(s/10)+'%'};
+
+// ---------- 10: token -> region (schematic) ----------
+const TOK=[['一隻',[[1,1],[2,1],[1,2],[2,2],[3,1],[3,2]]],['紅色',[[1,1],[2,1],[1,2],[2,2]]],['的貓',[[1,1],[2,1],[3,1],[1,2],[2,2],[3,2],[2,3]]],['坐在',[[1,3],[2,3],[3,3],[4,3]]],['沙發上',[[0,3],[1,3],[2,3],[3,3],[4,3],[5,3],[6,3],[0,4],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4]]]];
+const gr=$('grid');for(let y=0;y<6;y++)for(let x=0;x<8;x++){const d=document.createElement('div');d.style.cssText='height:42px;background:#fff;border:1px solid var(--line);border-radius:4px;transition:.2s';d.dataset.k=x+','+y;gr.appendChild(d)}
+$('toks').innerHTML=TOK.map((t,i)=>'<button class="tab" data-i="'+i+'">'+t[0]+'</button>').join('');
+document.querySelectorAll('#toks .tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('#toks .tab').forEach(x=>x.classList.toggle('on',x===b));
+ const set=new Set(TOK[+b.dataset.i][1].map(p=>p.join(',')));gr.querySelectorAll('div').forEach(d=>d.style.background=set.has(d.dataset.k)?'#E8892B':'#fff')});
+
+// ---------- 11: bar chart ----------
+const DS={cifar:['CIFAR-10（S1）',[['DDPM',3.17,'d'],['StyleGAN2+ADA',3.26,'g'],['BigGAN',14.73,'g'],['SNGAN',21.7,'g']],'DDPM 3.17 與 StyleGAN2+ADA 3.26 非常接近。'],
+imagenet:['ImageNet 256（S2）',[['LDM-4-G',3.60,'d'],['ADM-G',4.59,'d']],'LDM-4 參數 400M，ADM 554M、ADM-G 608M。'],
+celeba:['CelebA-HQ（S2）',[['LDM-4',5.11,'d'],['PGGAN',8.0,'g']],'LDM-4 使用 500 DDIM steps。'],
+ffhq:['FFHQ（S2）',[['StyleGAN',4.16,'g'],['LDM-4',4.98,'d']],'⚠ 這裡 GAN 較佳：擴散模型並非全面勝出。']};
+$('tabs').innerHTML=Object.keys(DS).map(k=>'<button class="tab" data-k="'+k+'">'+DS[k][0]+'</button>').join('');
+function setDS(k){document.querySelectorAll('#tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===k));document.querySelectorAll('.pt').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+ const [,rows,note]=DS[k];const mx=Math.max(...rows.map(r=>r[1])),mn=Math.min(...rows.map(r=>r[1]));
+ $('bars').innerHTML=rows.map(r=>'<div style="display:flex;align-items:center;gap:10px;margin:12px 0"><div style="width:150px;text-align:right;font-size:16px;font-weight:700;color:var(--navy)">'+r[0]+'</div><div style="flex:1"><div class="bar '+r[2]+'" style="width:'+Math.max(6,r[1]/mx*100)+'%;height:32px"></div></div><div style="width:92px;font-size:16px">'+r[1]+(r[1]===mn?' ★':'')+'</div></div>').join('');
+ $('bnote').textContent=note+'（★＝該組最低 FID）'}
+document.querySelectorAll('#tabs .tab').forEach(b=>b.onclick=()=>setDS(b.dataset.k));
+document.querySelectorAll('.pt').forEach(b=>b.onclick=()=>setDS(b.dataset.k));setDS('cifar');
+
+show(Math.max(0,(parseInt(location.hash.slice(1))||1)-1));
+</script>
+</body>
+</html>

@@ -37,13 +37,6 @@ ul li:before{content:"▶";color:var(--navy);font-size:12px;position:absolute;le
 .note{font-size:13px;color:var(--mut)}
 .src{position:absolute;left:48px;bottom:6px;font-size:12px;color:var(--mut)}
 .num{display:inline-flex;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:14px}
-.quiz{background:#fff;border:1.5px solid var(--navy);border-radius:12px;padding:12px 16px}
-.quiz .q{font-size:17px;font-weight:700;color:var(--navy);margin-bottom:6px}
-.quiz .opt{display:block;width:100%;text-align:left;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;margin:5px 0;font-size:15px;cursor:pointer;font-family:inherit}
-.quiz .opt:hover{border-color:var(--navy)}
-.quiz .opt.ok{background:#e3f4ea;border-color:var(--ok)}
-.quiz .opt.no{background:#fbe6e3;border-color:var(--bad)}
-.quiz .fb{font-size:14px;margin-top:6px;display:none}
 .pt{display:block;width:100%;text-align:left;background:var(--soft);border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.5;cursor:pointer;font-family:inherit;color:var(--ink)}
 .pt:hover,.pt.on{border-color:var(--orange);background:#fde9d3}
 .ft{width:100%;border-collapse:collapse;font-size:15px}
@@ -92,17 +85,14 @@ svg text{font-family:inherit}
   <h2>研究動機：舊方法的痛點</h2>
   <div class="row" style="margin-top:14px">
     <div class="col card">
-      <h3>GAN：好但難訓練</h3>
-      <ul><li>常見問題：不收斂、梯度消失、<b>mode collapse</b></li>
-      <li>mode collapse＝不同輸入卻產出相似結果，缺乏多樣性</li></ul>
-      <h3 style="margin-top:12px">VAE：穩但偏模糊</h3>
-      <ul><li>樣本常被描述為較模糊 <span class="note">（來源為摘錄，措辭保守）</span></li></ul>
+      <h3>GAN：品質高，但訓練不穩</h3>
+      <ul><li>常見訓練問題：不收斂、梯度消失或爆炸、<b>mode collapse</b></li><li>mode collapse：對不同輸入產生相同類型的輸出，樣本缺乏多樣性</li></ul>
+      <h3 style="margin-top:12px">VAE：訓練穩定，但樣本常偏模糊</h3>
+      <ul><li>VAE 的樣本常被描述為較模糊 <span class="note">（此點僅來自搜尋摘錄，措辭保守）</span></li></ul>
     </div>
     <div class="col card">
-      <h3>擴散模型：另一條路，但很貴</h3>
-      <ul><li>直接在像素空間運算，訓練與推論都昂貴</li>
-      <li>最強的像素空間擴散模型：約 <b>150–1000 個 V100 天</b></li>
-      <li>推論要連續跑很多次網路</li></ul>
+      <h3>擴散模型：另一條路，但像素空間很昂貴</h3>
+      <ul><li>像素空間的擴散模型通常訓練與推論都昂貴</li><li>最強的像素空間擴散模型，訓練約需 <b>150–1000 個 V100 天</b></li><li>推論需要多次連續的模型評估</li></ul>
     </div>
   </div>
   <svg viewBox="0 0 1100 120" style="margin-top:14px;width:100%">
@@ -112,28 +102,28 @@ svg text{font-family:inherit}
     <text x="350" y="46" text-anchor="middle" font-size="14" fill="#2B5283">先用自編碼器壓縮</text>
     <rect x="450" y="30" width="270" height="56" rx="14" fill="#2B5283"/><text x="585" y="64" text-anchor="middle" font-size="18" fill="#fff" font-weight="700">潛在空間擴散（LDM）</text>
     <line x1="720" y1="58" x2="880" y2="58" stroke="#2B5283" stroke-width="2.5" marker-end="url(#ar)"/>
-    <text x="800" y="46" text-anchor="middle" font-size="14" fill="#2B5283">加 cross-attention</text>
-    <rect x="890" y="30" width="200" height="56" rx="14" fill="#EAF0F8" stroke="#2B5283" stroke-width="2"/><text x="990" y="64" text-anchor="middle" font-size="18" fill="#2B5283">能用文字控制</text>
+    <text x="800" y="46" text-anchor="middle" font-size="14" fill="#2B5283">加入 cross-attention</text>
+    <rect x="890" y="30" width="200" height="56" rx="14" fill="#EAF0F8" stroke="#2B5283" stroke-width="2"/><text x="990" y="64" text-anchor="middle" font-size="18" fill="#2B5283">接受文字條件</text>
   </svg>
 </section>
 <!-- 4 -->
 <section class="slide" data-sec="1 Background" data-wiki="background/generative-models.md、background/gan-vae.md" data-src="S3 S4 S5 S7">
   <h2>先備知識：三條生成路線</h2>
-  <p>生成模型的目標：學會資料的分布，產生「像訓練資料」的新樣本。</p>
+  <p>生成模型學習資料的分布，並產生看起來像訓練資料的新樣本。</p>
   <div class="row" style="margin-top:14px">
-    <div class="col card"><h3>GAN（2014）</h3><p>生成器 vs 判別器，<b>互相對抗</b>。生成器要騙過判別器。</p><p class="mut">比喻：畫家 vs 鑑定師</p></div>
-    <div class="col card"><h3>VAE（2013）</h3><p>把資料編碼成<b>潛在變數</b>再解碼，以變分方法訓練。</p><p class="mut">比喻：壓縮再還原</p></div>
-    <div class="col card" style="border-color:var(--orange)"><h3>擴散模型</h3><p>從雜訊出發，<b>多步去噪</b>得到樣本。覆蓋度好，且約 25 次前向可匹配 BigGAN-deep。</p><p class="mut">比喻：把髒畫一點點擦乾淨</p></div>
+    <div class="col card"><h3>GAN（2014）</h3><p>生成器與判別器<b>互相對抗</b>，生成器要騙過判別器。</p><p class="mut">比喻：畫家與鑑定師互相鬥智</p></div>
+    <div class="col card"><h3>VAE（2013）</h3><p>對含有<b>潛在變數</b>的模型做推論與學習，以變分方法訓練。</p><p class="mut">比喻：把影像壓縮再還原</p></div>
+    <div class="col card" style="border-color:var(--orange)"><h3>擴散模型</h3><p>從雜訊出發，經<b>多次去噪</b>得到樣本。在分布覆蓋上優於 BigGAN-deep，約 25 次前向即可匹配它。</p><p class="mut">比喻：把灑滿雜點的畫，一小步一小步擦乾淨</p></div>
   </div>
-  <p class="note" style="margin-top:14px">注意：「擴散模型比 GAN 好」並非處處成立，第 11 頁會看到反例。</p>
+  <p class="note" style="margin-top:14px">注意：「擴散模型全面打敗 GAN」並不成立，第 11 頁會看到反例。</p>
 </section>
 <!-- 5 -->
-<section class="slide" data-sec="2 Core Idea" data-wiki="concepts/forward-process.md、concepts/reverse-process.md" data-src="S1 S7">
+<section class="slide" data-sec="2 Core Idea" data-wiki="concepts/forward-process.md、concepts/reverse-process.md、concepts/training-objective.md" data-src="S1 S7">
   <h2>核心想法：加噪與去噪 <span class="tag">互動</span></h2>
   <div class="row" style="margin-top:10px">
     <div style="width:310px">
       <canvas id="nz" width="96" height="96" style="width:300px;height:300px;border:2px solid var(--navy);border-radius:8px;image-rendering:pixelated"></canvas>
-      <div class="note">玩具圖案（示意）。雜訊混合公式為真實的 DDPM 前向公式。</div>
+      <div class="note">玩具圖案（示意）。混合公式採用 DDPM 的前向公式。</div>
     </div>
     <div class="col">
       <div class="card">
@@ -144,9 +134,9 @@ svg text{font-family:inherit}
         <div class="note" style="margin-top:8px">x<sub>t</sub> = √ᾱ<sub>t</sub>·x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)·ε　（β 由 10⁻⁴ 線性增到 0.02，T = 1000）</div>
       </div>
       <ul style="margin-top:12px">
-        <li><b>前向</b>：固定的數學操作，不需訓練；任何 t 都能由原圖直接算出。</li>
-        <li><b>反向</b>：神經網路每次撤銷一小步，從純雜訊還原成圖。</li>
-        <li class="note" style="font-size:14px;margin-top:6px">⚠ 這裡的「倒放」只是把同一組雜訊減回去；真正的模型不知道 ε，必須自己<b>預測</b>——這就是下一頁。</li>
+        <li><b>前向</b>：固定的數學操作，不需要訓練；任一步的結果都能由原圖直接算出。</li>
+        <li><b>反向</b>：網路每次只撤銷一小步的加噪，從純雜訊還原成圖。</li>
+        <li class="note" style="font-size:14px;margin-top:6px">⚠ 「倒放」只是把同一組雜訊減回去；真正的模型不知道 ε，必須自己<b>預測</b>——這就是下一頁。</li>
       </ul>
     </div>
   </div>
@@ -157,9 +147,9 @@ svg text{font-family:inherit}
   <div class="row" style="margin-top:12px">
     <div class="col">
       <div class="card"><h3>訓練三步驟</h3>
-      <ul><li>抽一張原圖 x₀，隨機選步驟 t</li><li>加噪得到 x<sub>t</sub>（已知加了哪個 ε）</li><li>讓網路 ε<sub>θ</sub> 看 (x<sub>t</sub>, t)，<b>猜出 ε</b></li></ul></div>
+      <ul><li>抽一張原圖 x₀，隨機選一個步驟 t</li><li>對原圖加噪得到 x<sub>t</sub>（已知加了哪個 ε）</li><li>讓網路 ε<sub>θ</sub> 看 (x<sub>t</sub>, t)，<b>猜出所加的噪聲</b></li></ul></div>
       <div class="card w" style="margin-top:12px;text-align:center;font-size:19px">L = E [ ‖ ε − ε<sub>θ</sub>( √ᾱ<sub>t</sub> x₀ + √(1−ᾱ<sub>t</sub>) ε , t ) ‖² ]</div>
-      <p class="note">即「真實噪聲與預測噪聲的均方差」。比喻：老師塗髒字帖，學生要指出「塗了什麼」。</p>
+      <p class="note">損失是真實噪聲與預測噪聲的均方誤差。比喻：老師把字帖塗髒，學生要指出「塗了哪些髒東西」。</p>
     </div>
     <div class="col card w" style="align-self:flex-start"><h3>一次訓練長這樣</h3>
       <svg viewBox="0 0 460 380" style="width:100%;max-height:300px"><defs><marker id="a6" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2B5283"/></marker></defs>
@@ -167,11 +157,11 @@ svg text{font-family:inherit}
       <g font-size="15" text-anchor="middle" fill="#2B5283" font-weight="700"><text x="90" y="38">原圖 x₀</text><text x="350" y="38" fill="#c26a14">噪聲 ε</text><text x="220" y="123">加噪得 x_t（隨機選 t）</text><text x="220" y="208">網路 ε_θ(x_t, t)</text><text x="220" y="290">預測噪聲 ε̂</text><text x="220" y="360" fill="#fff">損失 ‖ε − ε̂‖²</text></g>
       <g stroke="#2B5283" stroke-width="2.2" fill="none" marker-end="url(#a6)"><path d="M90 54 V75 H170 V95"/><path d="M350 54 V75 H270 V95"/><path d="M220 139 V180"/><path d="M220 224 V265"/><path d="M220 305 V335"/><path d="M420 32 H448 V355 H340" stroke="#E8892B"/></g>
       <text x="236" y="167" font-size="12" fill="#6b7a90">x_t 與 t 輸入網路</text><text x="388" y="200" font-size="12" fill="#c26a14">真實 ε</text></svg>
-      <p class="note">示意流程：目標是讓 ε̂ 越接近真實 ε 越好。</p></div>
+      <p class="note">示意流程：目標是讓預測噪聲越接近真實噪聲越好。</p></div>
   </div>
 </section>
 <!-- 7 -->
-<section class="slide" data-sec="3 Architecture" data-wiki="architecture/overview.md" data-src="S1 S2">
+<section class="slide" data-sec="3 Architecture" data-wiki="architecture/overview.md" data-src="S1 S2 S5 S7">
   <h2>架構總覽（簡化示意圖） <span class="tag">點方塊</span></h2>
   <div class="row" style="margin-top:6px">
     <svg id="arch" viewBox="0 0 780 400">
@@ -213,7 +203,7 @@ svg text{font-family:inherit}
         </div>
         <div id="fi" style="margin-top:8px;font-size:16px"></div>
       </div>
-      <ul style="margin-top:8px"><li>論文測試 f ∈ {1,2,4,8,16,32}</li><li>結論：<b>LDM-4、LDM-8</b> 提供最佳條件</li><li>代價：重建能力可能成為精細任務的瓶頸</li></ul>
+      <ul style="margin-top:8px"><li>論文測試 f ∈ {1,2,4,8,16,32}</li><li>結論：<b>LDM-4 與 LDM-8</b> 提供最佳條件</li><li>代價：自編碼器的重建能力可能成為需要精細像素精度任務的瓶頸</li></ul>
     </div>
     <div class="col card w" style="align-self:flex-start"><h3>壓縮倍率對照表</h3><table class="ft" id="ftab"></table><p class="note">潛在邊長以 512×512 為範例計算；右欄為論文 S2 的觀察。</p></div>
   </div>
@@ -230,9 +220,9 @@ svg text{font-family:inherit}
           <rect x="190" y="130" width="40" height="34" rx="6" fill="#fde9d3"/>
           <rect x="240" y="100" width="50" height="34" rx="6"/><rect x="300" y="60" width="50" height="34" rx="6"/><rect x="360" y="20" width="34" height="34" rx="6"/>
         </g>
-        <text x="200" y="182" text-anchor="middle" font-size="12" fill="#6b7a90">縮小看整體 → 放大補細節（示意圖）；t 以位置編碼加入</text>
+        <text x="200" y="182" text-anchor="middle" font-size="12" fill="#6b7a90">縮小看整體 → 放大補細節（示意圖）；t 以正弦位置編碼加入</text>
       </svg>
-      <ul><li>DDPM：U-Net 骨幹＋group norm；16×16 解析度使用自注意力</li><li>LDM：主要由 2D 卷積構成，作用在潛在表示上</li></ul>
+      <ul><li>DDPM 的 U-Net 使用 group normalization，並在 16×16 解析度使用自注意力</li><li>LDM 的 U-Net 主要由 2D 卷積構成，作用在潛在表示上</li></ul>
     </div>
     <div class="col">
       <h3>噪聲排程與取樣步數</h3>
@@ -243,7 +233,7 @@ svg text{font-family:inherit}
         <div style="height:16px;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px"><div id="sbar" style="height:100%;background:var(--navy);border-radius:8px;width:100%;transition:width .3s"></div></div>
         <div class="note" style="margin-top:6px">示意：評估次數與步數成正比；畫質隨步數的變化<b>不在此呈現</b>。</div>
       </div>
-      <ul><li>DDPM：β 由 10⁻⁴ 線性增至 0.02，T = 1000</li><li>作者指出較短擴散可能加速取樣，但該論文未探索</li><li>S3：約 25 次前向即可匹配 BigGAN-deep</li></ul>
+      <ul><li>DDPM：β 由 10⁻⁴ 線性增至 0.02，T = 1000</li><li>DDPM 作者指出較短的擴散過程可能加速取樣，但未在論文中探索</li><li>S3：約 25 次前向傳遞即可匹配 BigGAN-deep</li></ul>
     </div>
   </div>
 </section>
@@ -262,9 +252,9 @@ svg text{font-family:inherit}
       <div class="card w">
         <h3>Cross-attention</h3>
         <div style="font-size:19px;text-align:center;margin:8px 0">softmax( Q Kᵀ / √d ) · V</div>
-        <ul><li><b>Q</b>：來自 U-Net 的特徵</li><li><b>K、V</b>：來自文字編碼器 τ<sub>θ</sub>(y)</li><li>τ<sub>θ</sub> 與 U-Net <b>聯合優化</b></li></ul>
+        <ul><li><b>Q</b>：來自 U-Net 特徵</li><li><b>K、V</b>：來自文字編碼器 τ<sub>θ</sub>(y)</li><li>τ<sub>θ</sub> 與 U-Net <b>聯合優化</b></li></ul>
       </div>
-      <p class="note" style="margin-top:10px">CLIP（4 億組圖文配對）是圖文對齊的代表方法，可用自然語言應用到新任務。本簡報不斷言 Stable Diffusion 一定使用 CLIP。</p>
+      <p class="note" style="margin-top:10px">CLIP 以 4 億組圖文配對學習，能以自然語言應用到新任務。本簡報不斷言 Stable Diffusion 一定使用 CLIP。</p>
     </div>
   </div>
 </section>
@@ -274,16 +264,16 @@ svg text{font-family:inherit}
   <div style="margin:6px 0" id="tabs"></div>
   <div class="row">
     <div class="col" style="flex:1.5"><div id="bars"></div><div class="note" id="bnote" style="margin-top:6px"></div></div>
-    <div class="col card w" style="align-self:flex-start"><h3>三個讀圖重點（點一下切換）</h3><button class="pt" data-k="cifar">CIFAR-10：DDPM 3.17 與 StyleGAN2+ADA 3.26 非常接近</button><button class="pt" data-k="imagenet">ImageNet：LDM-4-G 3.60 優於 ADM-G 4.59，參數量也較少（400M vs 608M）</button><button class="pt" data-k="ffhq">FFHQ：StyleGAN 4.16 勝過 LDM-4 4.98，擴散模型並非全面勝出</button></div>
+    <div class="col card w" style="align-self:flex-start"><h3>三個讀圖重點（點一下切換）</h3><button class="pt" data-k="cifar">CIFAR-10：DDPM 3.17 與 StyleGAN2+ADA 3.26 非常接近</button><button class="pt" data-k="imagenet">ImageNet：LDM-4-G 3.60 優於 ADM-G 4.59；參數量 LDM-4 為 400M，ADM-G 為 608M</button><button class="pt" data-k="ffhq">FFHQ：StyleGAN 4.16 勝過 LDM-4 4.98，擴散模型並非全面勝出</button></div>
   </div>
-  <p class="note">只在同一篇論文內比較；不同論文的評測設定不同，不能跨資料集混比。■ 擴散模型　■ GAN</p>
+  <p class="note">只在同一篇論文內比較；不同論文的評測設定不同，不跨論文混比。■ 擴散模型　■ GAN</p>
 </section>
 <!-- 12 -->
 <section class="slide" data-sec="4 Conclusion" data-wiki="limitations.md、conclusion.md" data-src="S2 S7">
   <h2>限制與結論</h2>
   <div class="row" style="margin-top:8px">
-    <div class="col card"><h3>限制</h3><ul><li>取樣需大量連續步驟（數百至上千）</li><li>LDM 取樣仍<b>慢於 GAN</b></li><li>自編碼器重建能力可能成為精細任務瓶頸</li></ul></div>
-    <div class="col card" style="border-color:var(--orange)"><h3>重點回顧</h3><ul><li><b>加噪</b>固定、<b>去噪</b>靠網路學</li><li>訓練目標：<b>預測噪聲 ε</b></li><li><b>潛在空間</b>省資源</li><li><b>cross-attention</b> 讓文字引導生成</li></ul></div>
+    <div class="col card"><h3>限制</h3><ul><li>取樣需大量連續去噪步驟，常為數百到上千步</li><li>Latent Diffusion 的取樣仍<b>慢於 GAN</b></li><li>自編碼器重建能力可能成為精細任務的瓶頸</li></ul></div>
+    <div class="col card" style="border-color:var(--orange)"><h3>重點回顧</h3><ul><li><b>加噪</b>（固定）、<b>去噪</b>（學習）</li><li><b>預測噪聲</b>是訓練目標</li><li><b>潛在空間</b>省資源</li><li><b>cross-attention</b>：文字控制</li></ul></div>
   </div>
 </section>
 <!-- 13 -->
@@ -354,21 +344,13 @@ let anim=null;function run(dir){clearInterval(anim);let t=+$('ts').value;anim=se
 $('bn').onclick=()=>run(1);$('bd').onclick=()=>run(-1);draw(0);
 
 // ---------- 7: clickable architecture ----------
-const ARCH={img:['像素圖','原始圖片（例如 512×512×3）。','architecture/overview.md','S2'],
-enc:['編碼器 E（自編碼器的一半）','把圖片壓成較小的潛在表示 z，降低後續擴散的運算量。','architecture/vae-latent.md','S2 S5'],
-noise:['前向加噪','在潛在空間對 z 加噪得到 z_t；固定的數學操作，不需訓練。','concepts/forward-process.md','S1 S7'],
-unet:['U-Net  ε_θ(z_t, t)','去噪核心：輸入雜訊潛在表示與時間步 t，輸出預測的噪聲；經 cross-attention 接收文字條件。','architecture/unet.md','S1 S2'],
-dec:['解碼器 D','把去噪後的潛在表示還原成像素圖。重建能力可能成為精細任務的瓶頸。','architecture/vae-latent.md','S2'],
-out:['生成圖','由純雜訊 z_T 反覆去噪、再解碼得到的新圖片。','architecture/overview.md','S2'],
-sched:['噪聲排程','決定每步加多少噪聲。DDPM：β 由 10⁻⁴ 線性增至 0.02，T=1000。','architecture/noise-scheduler.md','S1'],
-txt:['提示詞 y','使用者輸入的條件，例如文字描述。','architecture/text-conditioning.md','S2'],
-tau:['條件編碼器 τ_θ','把提示詞轉成向量序列；文字時為 Transformer，與 U-Net 聯合優化。','architecture/text-conditioning.md','S2']};
+const ARCH={img:["像素圖","原始圖片（例如 512×512×3）。","S2"],enc:["編碼器 E","把圖片壓成較小的潛在表示 z，讓擴散在潛在空間進行。","S2 S5"],noise:["前向加噪","對潛在表示加噪得到 z_t；前向加噪是固定的數學操作。","S1 S7"],unet:["U-Net  ε_θ(z_t, t)","去噪網路 ε_θ(z_t, t) 是時間條件的 U-Net，作用在潛在表示上。","S1 S2"],dec:["解碼器 D","解碼器把去噪後的潛在表示還原成像素圖；重建能力可能成為精細任務的瓶頸。","S2"],out:["生成圖","生成時從純雜訊 z_T 出發，反覆去噪，再交給解碼器得到新圖。","S2"],sched:["噪聲排程","噪聲排程決定前向加噪與取樣步驟。DDPM：β 由 10⁻⁴ 線性增至 0.02，T = 1000。","S1"],txt:["提示詞 y","使用者輸入的條件 y，例如文字描述。","S2"],tau:["條件編碼器 τ_θ","條件編碼器 τ_θ 把提示詞轉成向量序列；文字時是未遮罩的 Transformer，與 U-Net 聯合優化。","S2"]};
 document.querySelectorAll('#arch .blk').forEach(g=>g.onclick=()=>{document.querySelectorAll('#arch .blk').forEach(x=>x.classList.remove('sel'));g.classList.add('sel');
- const d=ARCH[g.dataset.id];$('archp').innerHTML='<h3>'+d[0]+'</h3><p>'+d[1]+'</p><p class="note">來源：'+d[3]+'</p>'});
+ const d=ARCH[g.dataset.id];$('archp').innerHTML='<h3>'+d[0]+'</h3><p>'+d[1]+'</p><p class="note">來源：'+d[2]+'</p>'});
 
 // ---------- 8: f selector ----------
 const FS=[1,2,4,8,16,32];
-const FN={1:'訓練慢',2:'訓練慢',4:'論文：最佳條件之一',8:'論文：最佳條件之一',16:'論文：與 4、8 同屬良好平衡範圍',32:'保真度停滯'};
+const FN={1:"訓練慢",2:"訓練慢",4:"論文：最佳條件之一",8:"論文：最佳條件之一",16:"論文：LDM-4 到 LDM-16 屬於良好平衡範圍",32:"保真度停滯"};
 $('fbtns').innerHTML=FS.map(f=>'<button class="tab" data-f="'+f+'">f = '+f+'</button>').join('');
 function setF(f){document.querySelectorAll('#ftab tr[data-f]').forEach(r=>r.classList.toggle('sel',+r.dataset.f===f));document.querySelectorAll('#fbtns .tab').forEach(b=>b.classList.toggle('on',+b.dataset.f===f));
  const n=512/f,side=Math.max(4,148/f**0.5*1.0);const sz=Math.max(6,148*(n/512));
@@ -390,10 +372,10 @@ document.querySelectorAll('#toks .tab').forEach(b=>b.onclick=()=>{document.query
  const set=new Set(TOK[+b.dataset.i][1].map(p=>p.join(',')));gr.querySelectorAll('div').forEach(d=>d.style.background=set.has(d.dataset.k)?'#E8892B':'#fff')});
 
 // ---------- 11: bar chart ----------
-const DS={cifar:['CIFAR-10（S1）',[['DDPM',3.17,'d'],['StyleGAN2+ADA',3.26,'g'],['BigGAN',14.73,'g'],['SNGAN',21.7,'g']],'DDPM 3.17 與 StyleGAN2+ADA 3.26 非常接近。'],
-imagenet:['ImageNet 256（S2）',[['LDM-4-G',3.60,'d'],['ADM-G',4.59,'d']],'LDM-4 參數 400M，ADM 554M、ADM-G 608M。'],
-celeba:['CelebA-HQ（S2）',[['LDM-4',5.11,'d'],['PGGAN',8.0,'g']],'LDM-4 使用 500 DDIM steps。'],
-ffhq:['FFHQ（S2）',[['StyleGAN',4.16,'g'],['LDM-4',4.98,'d']],'⚠ 這裡 GAN 較佳：擴散模型並非全面勝出。']};
+const DS={cifar:['CIFAR-10（S1）',[['DDPM',3.17,'d'],['StyleGAN2+ADA',3.26,'g'],['BigGAN',14.73,'g'],['SNGAN',21.7,'g']],"DDPM 3.17 與 StyleGAN2+ADA 3.26 非常接近。"],
+imagenet:['ImageNet 256（S2）',[['LDM-4-G',3.60,'d'],['ADM-G',4.59,'d']],"LDM-4 參數 400M，ADM 554M、ADM-G 608M。"],
+celeba:['CelebA-HQ（S2）',[['LDM-4',5.11,'d'],['PGGAN',8.0,'g']],"LDM-4 使用 500 DDIM steps。"],
+ffhq:['FFHQ（S2）',[['StyleGAN',4.16,'g'],['LDM-4',4.98,'d']],"⚠ 這裡 GAN 較佳：擴散模型並非全面勝出。"]};
 $('tabs').innerHTML=Object.keys(DS).map(k=>'<button class="tab" data-k="'+k+'">'+DS[k][0]+'</button>').join('');
 function setDS(k){document.querySelectorAll('#tabs .tab').forEach(b=>b.classList.toggle('on',b.dataset.k===k));document.querySelectorAll('.pt').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
  const [,rows,note]=DS[k];const mx=Math.max(...rows.map(r=>r[1])),mn=Math.min(...rows.map(r=>r[1]));
