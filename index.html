@@ -195,7 +195,7 @@ svg text{font-family:inherit}
       <text x="436" y="215" font-size="13" fill="#2B5283">注入條件</text>
       <text x="20" y="385" font-size="12" fill="#6b7a90">生成時從純雜訊 z_T 出發，反覆去噪後交給解碼器。此為教學用簡化圖，非論文原圖。</text>
     </svg>
-    <div class="card" id="archp" style="flex:1;min-height:330px"><h3>點選左邊的方塊</h3><p class="mut">每個元件會顯示它做什麼、對應的 Wiki 頁面與來源。</p></div>
+    <div class="card" id="archp" style="flex:1;min-height:330px"><h3>點選左邊的方塊</h3><p class="mut">每個元件會顯示它做什麼與來源。</p></div>
   </div>
 </section>
 <!-- 8 -->
@@ -230,8 +230,7 @@ svg text{font-family:inherit}
           <rect x="190" y="130" width="40" height="34" rx="6" fill="#fde9d3"/>
           <rect x="240" y="100" width="50" height="34" rx="6"/><rect x="300" y="60" width="50" height="34" rx="6"/><rect x="360" y="20" width="34" height="34" rx="6"/>
         </g>
-        <g stroke="#E8892B" stroke-width="2" stroke-dasharray="5 4" fill="none"><path d="M60 37 Q200 10 360 37"/><path d="M120 77 Q210 55 300 77"/><path d="M180 117 Q215 105 240 117"/></g>
-        <text x="200" y="182" text-anchor="middle" font-size="12" fill="#6b7a90">縮小看整體 → 放大補細節（橘線＝跳接）；t 以位置編碼加入</text>
+        <text x="200" y="182" text-anchor="middle" font-size="12" fill="#6b7a90">縮小看整體 → 放大補細節（示意圖）；t 以位置編碼加入</text>
       </svg>
       <ul><li>DDPM：U-Net 骨幹＋group norm；16×16 解析度使用自注意力</li><li>LDM：主要由 2D 卷積構成，作用在潛在表示上</li></ul>
     </div>
@@ -365,11 +364,11 @@ sched:['噪聲排程','決定每步加多少噪聲。DDPM：β 由 10⁻⁴ 線�
 txt:['提示詞 y','使用者輸入的條件，例如文字描述。','architecture/text-conditioning.md','S2'],
 tau:['條件編碼器 τ_θ','把提示詞轉成向量序列；文字時為 Transformer，與 U-Net 聯合優化。','architecture/text-conditioning.md','S2']};
 document.querySelectorAll('#arch .blk').forEach(g=>g.onclick=()=>{document.querySelectorAll('#arch .blk').forEach(x=>x.classList.remove('sel'));g.classList.add('sel');
- const d=ARCH[g.dataset.id];$('archp').innerHTML='<h3>'+d[0]+'</h3><p>'+d[1]+'</p><p class="note">Wiki：'+d[2]+'　來源：'+d[3]+'</p>'});
+ const d=ARCH[g.dataset.id];$('archp').innerHTML='<h3>'+d[0]+'</h3><p>'+d[1]+'</p><p class="note">來源：'+d[3]+'</p>'});
 
 // ---------- 8: f selector ----------
 const FS=[1,2,4,8,16,32];
-const FN={1:'訓練很慢',2:'訓練慢',4:'論文：最佳條件之一',8:'論文：最佳條件之一',16:'論文：與 4、8 同屬良好平衡範圍',32:'保真度停滯'};
+const FN={1:'訓練慢',2:'訓練慢',4:'論文：最佳條件之一',8:'論文：最佳條件之一',16:'論文：與 4、8 同屬良好平衡範圍',32:'保真度停滯'};
 $('fbtns').innerHTML=FS.map(f=>'<button class="tab" data-f="'+f+'">f = '+f+'</button>').join('');
 function setF(f){document.querySelectorAll('#ftab tr[data-f]').forEach(r=>r.classList.toggle('sel',+r.dataset.f===f));document.querySelectorAll('#fbtns .tab').forEach(b=>b.classList.toggle('on',+b.dataset.f===f));
  const n=512/f,side=Math.max(4,148/f**0.5*1.0);const sz=Math.max(6,148*(n/512));
